@@ -1,0 +1,50 @@
+import { Router } from 'express';
+import { InvoiceController } from '../controllers/InvoiceController';
+import { AuthMiddleware } from '../middlewares/AuthMiddleware';
+
+const router = Router();
+
+/**
+ * ملاحظة: يفضل ربط هذا الملف في app.ts كالتالي:
+ * app.use('/api', invoiceRoutes);
+ */
+
+// --- فاتورة المبيعات (Sales Invoices) ---
+
+// POST /api/sales-invoices - إنشاء فاتورة مبيعات، قيد محاسبي، وحركة مخزون
+router.post('/sales-invoices', AuthMiddleware, InvoiceController.createSalesInvoice);
+
+// GET /api/sales-invoices - جلب جميع فواتير المبيعات للشركة
+router.get('/sales-invoices', AuthMiddleware, InvoiceController.getSalesInvoices);
+
+// GET /api/sales-invoices/:id - جلب تفاصيل فاتورة مبيعات محددة
+router.get('/sales-invoices/:id', AuthMiddleware, InvoiceController.getInvoiceById);
+
+
+// --- فواتير المشتريات (Purchase Bills) ---
+
+// POST /api/purchase-bills - إنشاء فاتورة مشتريات وتحديث المخزون
+router.post('/purchase-bills', AuthMiddleware, InvoiceController.createPurchaseBill);
+
+// GET /api/purchase-bills - جلب جميع فواتير المشتريات للشركة
+router.get('/purchase-bills', AuthMiddleware, InvoiceController.getPurchaseBills);
+
+// GET /api/purchase-bills/:id - جلب تفاصيل فاتورة مشتريات محددة
+router.get('/purchase-bills/:id', AuthMiddleware, InvoiceController.getPurchaseBillById);
+
+// PUT /api/purchase-bills/:id - تحديث فاتورة مشتريات
+router.put('/purchase-bills/:id', AuthMiddleware, InvoiceController.updatePurchaseBill);
+
+// DELETE /api/purchase-bills/:id - حذف/إلغاء فاتورة مشتريات
+router.delete('/purchase-bills/:id', AuthMiddleware, InvoiceController.deletePurchaseBill);
+
+
+// --- عمليات عامة على الفواتير ---
+
+// PUT /api/invoices/:id - تحديث فاتورة (ملاحظة: في المحاسبة يفضل استخدام Cancel/Re-issue)
+// router.put('/invoices/:id', AuthMiddleware, InvoiceController.updateInvoice); 
+
+// DELETE /api/invoices/:id - إلغاء الفاتورة (Void)
+router.delete('/invoices/:id', AuthMiddleware, InvoiceController.deleteInvoice);
+
+export default router;
