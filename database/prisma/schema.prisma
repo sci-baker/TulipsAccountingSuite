@@ -1,0 +1,306 @@
+generator client {
+  provider        = "prisma-client-js"
+  //previewFeatures = ["driverAdapters"] // هذا السطر ضروري جداً لتشغيل كود الـ adapter اللي عندك
+ // output          = "../../server/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+
+}
+
+// --- Enums ---
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum CompanyRole {
+  COMPANY_ADMIN
+  ACCOUNTANT
+}
+
+enum EntryStatus {
+  DRAFT
+  POSTED
+  VOID
+}
+
+enum PartyType {
+  CUSTOMER
+  SUPPLIER
+  BOTH
+}
+
+enum MovementType {
+  IN
+  OUT
+  ADJUST
+}
+
+// --- 1. Identity & Access Management ---
+
+model User {
+  id           Int           @id @default(autoincrement())
+  email        String        @unique
+  passwordHash String
+  fullName     String
+  isSuperAdmin Boolean       @default(false)
+  status       UserStatus    @default(ACTIVE)
+  createdAt    DateTime      @default(now())
+  companies    CompanyUser[]
+}
+
+model Company {
+  id           Int           @id @default(autoincrement())
+  name         String
+  address      String?       // أضفنا هذا الحقل
+  currencyCode String        @default("USD")
+  timezone     String        @default("UTC")
+  createdAt    DateTime      @default(now())
+  deletedAt    DateTime?     // أضفنا هذا الحقل لدعم الـ Soft Delete
+  createdById  Int
+  
+  users        CompanyUser[]
+  accounts     Account[]
+  journalEntries JournalEntry[]
+  parties      Party[]
+  productCategories ProductCategory[]
+  products     Product[]
+  salesInvoices SalesInvoice[]
+  purchaseBills PurchaseBill[]
+  settings     CompanySettings?
+  sequences    DocumentSequence[]
+}
+
+model CompanyUser {
+  id        Int         @id @default(autoincrement())
+  companyId Int
+  userId    Int
+  role      CompanyRole @default(ACCOUNTANT)
+  status    UserStatus  @default(ACTIVE)
+  createdAt DateTime    @default(now())
+
+  company Company @relation(fields: [companyId], references: [id])
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@unique([companyId, userId]) // منع تكرار المستخدم في نفس الشركة
+}
+
+// --- 2. Chart of Accounts (شجرة الحسابات) ---
+
+model Account {
+  id              Int      @id @default(autoincrement())
+  companyId       Int
+  code            String   // رقم الحساب
+  name            String
+  type            String   // (Asset, Liability, Equity, Revenue, Expense)
+  parentAccountId Int?
+  isActive        Boolean  @default(true)
+
+  company       Company        @relation(fields: [companyId], references: [id])
+  parentAccount Account?       @relation("ParentChild", fields: [parentAccountId], references: [id])
+  childAccounts Account[]       @relation("ParentChild")
+  journalLines  JournalEntryLine[]
+
+  @@unique([companyId, code]) // الكود فريد على مستوى الشركة
+}
+
+// --- 3. Journal Entries (القيود المحاسبية) ---
+
+model JournalEntry {
+  id          Int         @id @default(autoincrement())
+  companyId   Int
+  entryNo     String      // رقم القيد المتسلسل
+  entryDate   DateTime
+  description String?
+  status      EntryStatus @default(DRAFT)
+  sourceType  String?     // (Invoice, Bill, Manual)
+  sourceId    Int?
+  postedBy    Int?
+  postedAt    DateTime?
+
+  company Company            @relation(fields: [companyId], references: [id])
+  lines   JournalEntryLine[]
+  
+  salesInvoices SalesInvoice[]
+  purchaseBills PurchaseBill[]
+}
+
+model JournalEntryLine {
+  id             Int    @id @default(autoincrement())
+  companyId      Int
+  journalEntryId Int
+  lineNo         Int
+  accountId      Int
+  debitAmount    Decimal @default(0) @db.Decimal(18, 4)
+  creditAmount   Decimal @default(0) @db.Decimal(18, 4)
+  description    String?
+
+  journalEntry JournalEntry @relation(fields: [journalEntryId], references: [id])
+  account      Account      @relation(fields: [accountId], references: [id])
+}
+
+// --- 4. Parties (Customers & Suppliers) ---
+
+model Party {
+  id        Int       @id @default(autoincrement())
+  companyId Int
+  type      PartyType
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  isActive  Boolean   @default(true)
+
+  company       Company        @relation(fields: [companyId], references: [id])
+  salesInvoices SalesInvoice[]
+  purchaseBills PurchaseBill[]
+}
+
+// --- 5. Products & Inventory ---
+
+model ProductCategory {
+  id        Int    @id @default(autoincrement())
+  companyId Int
+  name      String
+
+  company  Company   @relation(fields: [companyId], references: [id])
+  products Product[]
+
+  @@unique([companyId, name])
+}
+
+model Product {
+  id             Int     @id @default(autoincrement())
+  companyId      Int
+  sku            String? // رمز الصنف
+  name           String
+  categoryId     Int
+  salePrice      Decimal @db.Decimal(18, 4)
+  purchasePrice  Decimal @db.Decimal(18, 4)
+  quantityOnHand Decimal @default(0) @db.Decimal(18, 4)
+  reorderLevel   Decimal @default(0) @db.Decimal(18, 4)
+
+  company           Company             @relation(fields: [companyId], references: [id])
+  category          ProductCategory     @relation(fields: [categoryId], references: [id])
+  inventoryMovements InventoryMovement[]
+  invoiceLines      SalesInvoiceLine[]
+  billLines         PurchaseBillLine[]
+}
+
+model InventoryMovement {
+  id            Int          @id @default(autoincrement())
+  companyId     Int
+  productId     Int
+  movementDate  DateTime     @default(now())
+  type          MovementType // IN, OUT, ADJUST
+  quantity      Decimal      @db.Decimal(18, 4)
+  unitCost      Decimal      @db.Decimal(18, 4)
+  referenceType String?      // (SalesInvoice, PurchaseBill)
+  referenceId   Int?
+
+  product Product @relation(fields: [productId], references: [id])
+}
+
+// --- 6. Sales & Purchases ---
+
+model SalesInvoice {
+  id             Int         @id @default(autoincrement())
+  companyId      Int
+  invoiceNo      String
+  customerId     Int
+  invoiceDate    DateTime
+  dueDate        DateTime?
+  status         EntryStatus @default(DRAFT)
+  totalAmount    Decimal     @db.Decimal(18, 4)
+  journalEntryId Int?
+
+  company      Company            @relation(fields: [companyId], references: [id])
+  customer     Party              @relation(fields: [customerId], references: [id])
+  journalEntry JournalEntry?      @relation(fields: [journalEntryId], references: [id])
+  lines        SalesInvoiceLine[]
+}
+
+model SalesInvoiceLine {
+  id               Int     @id @default(autoincrement())
+  companyId        Int
+  salesInvoiceId   Int
+  productId        Int
+  quantity         Decimal @db.Decimal(18, 4)
+  unitPrice        Decimal @db.Decimal(18, 4)
+  lineTotal        Decimal @db.Decimal(18, 4)
+  unitCostSnapshot Decimal @db.Decimal(18, 4) // لتكلفة البضاعة المباعة وقت البيع
+
+  salesInvoice SalesInvoice @relation(fields: [salesInvoiceId], references: [id])
+  product      Product      @relation(fields: [productId], references: [id])
+}
+
+model PurchaseBill {
+  id             Int         @id @default(autoincrement())
+  companyId      Int
+  billNo         String
+  supplierId     Int
+  billDate       DateTime
+  dueDate        DateTime?
+  status         EntryStatus @default(DRAFT)
+  totalAmount    Decimal     @db.Decimal(18, 4)
+  journalEntryId Int?
+
+  company      Company            @relation(fields: [companyId], references: [id])
+  supplier     Party              @relation(fields: [supplierId], references: [id])
+  journalEntry JournalEntry?      @relation(fields: [journalEntryId], references: [id])
+  lines        PurchaseBillLine[]
+}
+
+model PurchaseBillLine {
+  id             Int     @id @default(autoincrement())
+  companyId      Int
+  purchaseBillId Int
+  productId      Int
+  quantity       Decimal @db.Decimal(18, 4)
+  unitPrice      Decimal @db.Decimal(18, 4)
+  lineTotal      Decimal @db.Decimal(18, 4)
+
+  purchaseBill PurchaseBill @relation(fields: [purchaseBillId], references: [id])
+  product      Product      @relation(fields: [productId], references: [id])
+}
+
+// --- 7. System Settings & Logs ---
+
+model CompanySettings {
+  id                 Int @id @default(autoincrement())
+  companyId          Int @unique
+  arAccountId        Int? // حساب الذمم المدينة
+  apAccountId        Int? // حساب الذمم الدائنة
+  inventoryAccountId Int? // حساب المخزون
+  revenueAccountId   Int? // حساب المبيعات
+  cogsAccountId      Int? // حساب تكلفة المبيعات
+
+  company Company @relation(fields: [companyId], references: [id])
+}
+
+model DocumentSequence {
+  id        Int    @id @default(autoincrement())
+  companyId Int
+  type      String // (Invoice, Bill, JournalEntry)
+  prefix    String?
+  lastNo    Int    @default(0)
+
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([companyId, type])
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  action    String
+  tableName String
+  recordId  Int
+  oldValue  Json?
+  newValue  Json?
+  createdAt DateTime @default(now())
+}

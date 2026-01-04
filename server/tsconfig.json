@@ -1,0 +1,12 @@
+{
+    "compilerOptions": {
+      "target": "es2016",                       // إصدار الجافاسكربت النهائي
+      "module": "commonjs",                     // نظام الموديلات
+      "rootDir": "./src",                       // المجلد الرئيسي لكود TS
+      "outDir": "./dist",                       // المجلد الذي سيتم وضع كود JS المترجم فيه
+      "esModuleInterop": true,                  // للسماح باستيراد الموديلات بشكل أسهل
+      "forceConsistentCasingInFileNames": true,
+      "strict": true,                           // تفعيل كل التدقيقات الصارمة
+      "skipLibCheck": true
+    }
+  }
