@@ -1,0 +1,111 @@
+<div class="accounts-wrapper animate-fade">
+  
+  <div class="stats-header">
+    <div class="title-section">
+      <h1>Chart of Accounts (COA)</h1>
+      <p>Enterprise Hierarchy | Current Entities: {{ accounts.length }}</p>
+    </div>
+    <button class="btn-primary" (click)="showForm = !showForm">
+      {{ showForm ? '✕ Close Panel' : '+ New Account' }}
+    </button>
+  </div>
+
+  <!-- Advanced Form Section -->
+  @if (showForm) {
+    <div class="slide-down-form">
+      <div class="card shadow-lg">
+        <div class="card-header">
+          <h3>{{ isEditMode ? 'Modify Account Specs' : 'Establish New Financial Account' }}</h3>
+        </div>
+        
+        <form [formGroup]="accountForm" (ngSubmit)="onSubmit()" class="modern-form">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Account Code *</label>
+              <input formControlName="code" placeholder="EX: 110101" />
+            </div>
+
+            <div class="form-group">
+              <label>Description (Name) *</label>
+              <input formControlName="name" placeholder="EX: Bank Central USD" />
+            </div>
+
+            <div class="form-group">
+              <label>System Classification</label>
+              <select formControlName="type">
+                @for (type of accountTypes; track type) {
+                  <option [value]="type">{{ type }}</option>
+                }
+              </select>
+            </div>
+
+            <!-- إضافة ميزة الأب والابن للمحاسبة الاحترافية -->
+            <div class="form-group">
+              <label>Sub-account of (Parent)</label>
+              <select formControlName="parentAccountId">
+                <option [ngValue]="null">-- Primary Root Account --</option>
+                @for (parent of accounts; track parent.id) {
+                   @if (parent.id !== currentEditingId) {
+                      <option [value]="parent.id">[{{parent.code}}] {{parent.name}}</option>
+                   }
+                }
+              </select>
+            </div>
+
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn-text" (click)="cancelForm()">Discard</button>
+            <button type="submit" class="btn-success" [disabled]="accountForm.invalid">
+              {{ isEditMode ? 'Apply Updates' : 'Publish Account' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Dynamic Chart Tree Table -->
+  <div class="card table-container shadow">
+    <table class="styled-table">
+      <thead>
+        <tr>
+          <th width="150">LEDGER CODE</th>
+          <th>ACCOUNT TITLE</th>
+          <th width="140">CATEGORY</th>
+          <th width="120">STATUS</th>
+          <th width="130">CONTROLS</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (acc of accounts; track acc.id) {
+          <tr [class.root-node]="acc.code.length === 1">
+            <td>
+              <span [style.padding-left.px]="getPadding(acc.code)" class="tree-identifier">
+                {{ acc.code }}
+              </span>
+            </td>
+            <td class="name-text">{{ acc.name }}</td>
+            <td>
+              <span class="type-tag" [attr.data-type]="acc.type">{{ acc.type }}</span>
+            </td>
+            <td>
+              <span class="dot" [class.active]="acc.isActive"></span>
+              <span class="status-txt">{{ acc.isActive ? 'Active' : 'Archived' }}</span>
+            </td>
+            <td class="btn-group-row">
+              <button class="icon-control edit" (click)="editAccount(acc)">✎</button>
+              <button class="icon-control delete" (click)="deleteAccount(acc.id)">🗑</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="empty-placeholder">
+              <div class="no-data">Empty Chart of Accounts. Create one to begin.</div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

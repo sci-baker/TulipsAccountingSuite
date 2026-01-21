@@ -1,27 +1,26 @@
 import { Router } from 'express';
 import { CompanyController } from '../controllers/CompanyController';
-import { AuthMiddleware } from '../middlewares/AuthMiddleware'; 
+import { AuthMiddleware } from '../middlewares/AuthMiddleware';
+import { RoleMiddleware } from '../middlewares/RoleMiddleware';
 
 const router = Router();
 
-/**
- * جميع هذه المسارات تفترض أنك قمت بربط الراوتر في ملف app.ts أو server.ts 
- * باستخدام: app.use('/api/companies', companyRoutes);
- */
+// Super Admin routes for company management
+router.post('/create-with-admin',
+    AuthMiddleware,
+    RoleMiddleware(['SUPER_ADMIN']),
+    CompanyController.createCompanyWithAdmin
+);
 
-// POST /api/companies
-router.post('/', AuthMiddleware, CompanyController.createCompany);
+router.get('/',
+    AuthMiddleware,
+    RoleMiddleware(['SUPER_ADMIN']),
+    CompanyController.getAllCompanies
+);
 
-// GET /api/companies
-router.get('/', AuthMiddleware, CompanyController.getCompanies);
-
-// GET /api/companies/:id
-router.get('/:id', AuthMiddleware, CompanyController.getCompanyById);
-
-// PUT /api/companies/:id
-router.put('/:id', AuthMiddleware, CompanyController.updateCompany);
-
-// DELETE /api/companies/:id
-router.delete('/:id', AuthMiddleware, CompanyController.deleteCompany);
+router.get('/:id',
+    AuthMiddleware,
+    CompanyController.getCompanyById
+);
 
 export default router;

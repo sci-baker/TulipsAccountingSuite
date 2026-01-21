@@ -1,60 +1,120 @@
-import { PrismaClient, CompanyRole } from '@prisma/client';
+import { PrismaClient, CompanyRole, UserStatusRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { prisma } from '../config/db';
 
-import { prisma } from '../config/db'; 
 const JWT_SECRET = process.env.JWT_SECRET || 'your_secret_key';
 
 export class UserService {
     /**
-     * <summary>Registers a user and links them to a company via CompanyUser table.</summary>
-     */
-    static register = async (email: string, password: string, fullName: string, companyId: number) => {
-        const hashedPassword = await bcrypt.hash(password, 10);
-        
-        // إنشاء المستخدم وربطه بالشركة في عملية واحدة (Transaction)
-        return await prisma.user.create({
-            data: {
-                email,
-                passwordHash: hashedPassword, // تطابق مع السكيما
-                fullName,                    // تطابق مع السكيما
-                companies: {
-                    create: {
-                        companyId: companyId,
-                        // هنا يمكنك إضافة role إذا كان جدول CompanyUser يدعمه
-                    }
-                }
-            },
-            include: { companies: true }
-        });
-    };
-
-    /**
-     * <summary>Authenticates user using passwordHash.</summary>
+     * ميثود تسجيل الدخول - تولد توكين يحمل كل تفاصيل الـ Role والشركة (CID) و mustChangePassword
      */
     static login = async (email: string, password: string) => {
         const user = await prisma.user.findUnique({
             where: { email },
-            include: { companies: true } // لجلب الشركات التي ينتمي إليها
+            include: { companies: true }
         });
 
         if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
             throw new Error('Invalid credentials');
         }
 
-        // نأخذ أول شركة ينتمي إليها المستخدم كمثال للـ Token
-        const primaryCompanyId = user.companies.length > 0 ? user.companies[0].companyId : null;
+        // تحديد الـ Role والـ CompanyId لاستخدامها في التوكين
+        const role = user.isSuperAdmin ? 'SUPER_ADMIN' : user.role;
+        const companyId = user.companies.length > 0 ? user.companies[0].companyId : null;
 
+        // تحضير الحمولة (Payload) للـ JWT لتخدم نظام الحماية بالفرونت
         const token = jwt.sign(
-            { id: user.id, companyId: primaryCompanyId }, 
-            JWT_SECRET, 
-            { expiresIn: '8h' }
+            {
+                sub: user.id, // Standard subject claim
+                id: user.id,  // Legacy support
+                role: role,
+                cid: companyId,
+                mustChangePassword: user.mustChangePassword
+            },
+            JWT_SECRET,
+            { expiresIn: '8h' } // Token Validity
         );
-        return token;
+
+        // Return clean user object without sensitive data
+        return {
+            token,
+            user: {
+                id: user.id,
+                email: user.email,
+                fullName: user.fullName,
+                role: role,
+                status: user.status,
+                isSuperAdmin: user.isSuperAdmin,
+                mustChangePassword: user.mustChangePassword,
+                companyId: companyId
+            }
+        };
     };
 
     /**
-     * <summary>Gets current user profile with their companies.</summary>
+     * تغيير كلمة المرور للمستخدم (Used for Forced Password Change)
+     */
+    static changePassword = async (userId: number, oldPassword: string, newPassword: string) => {
+        const user = await prisma.user.findUnique({ where: { id: userId } });
+        if (!user) throw new Error('User not found');
+
+        // التحقق من الباسورد القديم
+        const isMatch = await bcrypt.compare(oldPassword, user.passwordHash);
+        if (!isMatch) throw new Error('Incorrect old password');
+
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+        await prisma.user.update({
+            where: { id: userId },
+            data: {
+                passwordHash: hashedPassword,
+                mustChangePassword: false
+            }
+        });
+
+        return { message: 'Password changed successfully' };
+    };
+
+    /**
+     * التسجيل العام: إنشاء مستخدم كـ Company Admin وإنشاء شركته
+     */
+    static register = async (email: string, password: string, fullName: string, companyName: string) => {
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        return await prisma.$transaction(async (tx) => {
+            // 1. إنشاء الشركة
+            const newCompany = await tx.company.create({
+                data: {
+                    name: companyName,
+                    createdById: 0
+                }
+            });
+
+            // 2. إنشاء المستخدم
+            const newUser = await tx.user.create({
+                data: {
+                    email,
+                    passwordHash: hashedPassword,
+                    fullName,
+                    role: 'COMPANY_ADMIN',
+                    isSuperAdmin: false,
+                    mustChangePassword: false,
+                    companies: {
+                        create: {
+                            companyId: newCompany.id,
+                            role: 'COMPANY_ADMIN'
+                        }
+                    }
+                }
+            });
+
+            return newUser;
+        });
+    };
+
+    /**
+     * الحصول على بيانات المستخدم الحالي
      */
     static getCurrentUser = async (userId: number) => {
         return await prisma.user.findUnique({
@@ -63,76 +123,70 @@ export class UserService {
                 id: true,
                 email: true,
                 fullName: true,
+                role: true,
                 isSuperAdmin: true,
+                mustChangePassword: true,
                 status: true,
+                companies: { include: { company: true } }
+            }
+        });
+    };
+
+    /**
+     * تحديث بيانات المستخدم
+     */
+    static updateCurrentUser = async (userId: number, data: any) => {
+        const { fullName } = data;
+        return await prisma.user.update({
+            where: { id: userId },
+            data: { fullName }
+        });
+    };
+
+    /**
+     * دعوة مستخدم لشركة (إنشاء حساب جديد وربطه)
+     */
+    static inviteUserToCompany = async (email: string, fullName: string, password: string, companyId: number, role: CompanyRole) => {
+        const existingUser = await prisma.user.findUnique({ where: { email } });
+        if (existingUser) throw new Error('User already exists');
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        const userStatusRole: UserStatusRole = role === 'COMPANY_ADMIN' ? 'COMPANY_ADMIN' : 'ACCOUNTANT';
+
+        const newUser = await prisma.user.create({
+            data: {
+                email,
+                fullName,
+                passwordHash: hashedPassword,
+                role: userStatusRole,
+                mustChangePassword: true,
+                isSuperAdmin: false,
                 companies: {
-                    include: { company: true } // جلب بيانات الشركات أيضاً
+                    create: {
+                        companyId,
+                        role
+                    }
                 }
             }
         });
-    };
 
-    /**
-     * <summary>Updates user full name or email.</summary>
-     */
-    static updateCurrentUser = async (userId: number, data: {fullName?: string, email?: string}) => {
-        return await prisma.user.update({
-            where: { id: userId },
-            data,
-        });
-    };
-
-    /**
-     * <summary>Invites a user to a company. Creates user if doesn't exist, then links to company.</summary>
-     */
-    static inviteUserToCompany = async (
-        email: string, 
-        fullName: string, 
-        password: string, 
-        companyId: number,
-        role: string = 'ACCOUNTANT'
-    ) => {
-        // Check if user already exists
-        let user = await prisma.user.findUnique({
-            where: { email },
-            include: { companies: true }
-        });
-
-        if (!user) {
-            // Create new user with password
-            if (!password) {
-                throw new Error('Password is required for new users');
-            }
-            const hashedPassword = await bcrypt.hash(password, 10);
-            user = await prisma.user.create({
-                data: {
-                    email,
-                    passwordHash: hashedPassword,
-                    fullName,
-                },
-                include: { companies: true }
-            });
-        } else {
-            // Check if user is already linked to this company
-            const existingLink = user.companies.find(cu => cu.companyId === companyId);
-            if (existingLink) {
-                throw new Error('User is already a member of this company');
-            }
-        }
-
-        // Link user to company via CompanyUser
-        await prisma.companyUser.create({
-            data: {
-                userId: user.id,
-                companyId: companyId,
-                role: (role === 'COMPANY_ADMIN' ? CompanyRole.COMPANY_ADMIN : CompanyRole.ACCOUNTANT),
-            }
-        });
-
-        // Return user with updated companies
-        return await prisma.user.findUnique({
-            where: { id: user.id },
-            include: { companies: { include: { company: true } } }
-        });
+        return newUser;
     };
 }
+
+/**
+ * الـ Middleware لحماية الـ APIs
+ */
+export const authMiddleware = (req: any, res: any, next: any) => {
+    const token = req.headers.authorization?.split(' ')[1];
+    if (!token) return res.status(401).json({ message: 'Missing Token' });
+
+    try {
+        const decoded = jwt.verify(token, JWT_SECRET);
+        req.user = decoded;
+        next();
+    } catch {
+        return res.status(401).json({ message: 'Invalid Token' });
+    }
+};

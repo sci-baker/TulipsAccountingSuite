@@ -1,0 +1,107 @@
+<div class="purchase-container">
+  
+    <div class="page-header">
+      <div class="header-text">
+        <h1>Purchase Bills (Vendors)</h1>
+        <p>Tracking inventory inbound shipments and liabilities</p>
+      </div>
+      <button class="btn-primary" (click)="showForm = !showForm">
+        {{ showForm ? 'Cancel & Close' : '+ Record New Bill' }}
+      </button>
+    </div>
+  
+    @if (showForm) {
+      <div class="bill-card-form shadow-lg animate-in">
+        <div class="card-label">Vendor Invoice Entry</div>
+        <form [formGroup]="billForm" (ngSubmit)="submitBill()">
+          
+          <div class="header-inputs">
+            <div class="form-group">
+              <label>Vendor / Supplier</label>
+              <select formControlName="supplierId">
+                <option value="">Select Vendor</option>
+                @for (s of suppliers; track s.id) { <option [value]="s.id">{{s.name}}</option> }
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Reference No (Bill #)</label>
+              <input formControlName="billNo" placeholder="EX: VND-10293" />
+            </div>
+            <div class="form-group">
+              <label>Receiving Date</label>
+              <input type="date" formControlName="billDate" />
+            </div>
+          </div>
+  
+          <div class="items-grid">
+            <table class="modern-table">
+              <thead>
+                <tr>
+                  <th width="45%">Product Selection</th>
+                  <th>Qty Received</th>
+                  <th>Cost Per Unit</th>
+                  <th class="txt-right">Total Cost</th>
+                  <th width="50"></th>
+                </tr>
+              </thead>
+              <tbody formArrayName="lines">
+                @for (line of lines.controls; track $index) {
+                  <tr [formGroupName]="$index">
+                    <td>
+                      <select formControlName="productId" (change)="onProductChange($index)">
+                        <option value="">Select product to receive...</option>
+                        @for (p of products; track p.id) { <option [value]="p.id">{{p.name}} (Stock: {{p.quantityOnHand}})</option> }
+                      </select>
+                    </td>
+                    <td><input type="number" formControlName="quantity" (input)="calculateLineTotal($index)" /></td>
+                    <td><input type="number" formControlName="unitPrice" (input)="calculateLineTotal($index)" /></td>
+                    <td class="txt-right fw-bold">{{ line.get('lineTotal')?.value | currency:'USD' }}</td>
+                    <td><button type="button" class="btn-remove" (click)="lines.removeAt($index)">✕</button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <button type="button" class="btn-add-line" (click)="addLine()">+ Add Line Product</button>
+          </div>
+  
+          <div class="form-footer">
+            <div class="summary-total">
+               Grand Total: <span class="val">{{ getGrandTotal() | currency:'USD' }}</span>
+            </div>
+            <button type="submit" class="btn-submit" [disabled]="billForm.invalid || lines.length === 0">
+              SAVE & ADJUST STOCK
+            </button>
+          </div>
+        </form>
+      </div>
+    }
+  
+    <div class="history-list card shadow">
+      <table class="main-table">
+        <thead>
+          <tr>
+            <th>Ref No.</th>
+            <th>Vendor</th>
+            <th>Date</th>
+            <th class="txt-right">Amount</th>
+            <th>Status</th>
+            <th width="100">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (bill of purchaseBills; track bill.id) {
+            <tr>
+              <td class="ref-no">#{{ bill.billNo }}</td>
+              <td>{{ bill.supplier?.name || 'N/A' }}</td>
+              <td>{{ bill.billDate | date }}</td>
+              <td class="txt-right fw-bold">{{ bill.totalAmount | currency:'USD' }}</td>
+              <td><span class="status-chip">{{ bill.status }}</span></td>
+              <td><button class="btn-action-view">Details</button></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="no-records">No purchase history recorded yet.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>

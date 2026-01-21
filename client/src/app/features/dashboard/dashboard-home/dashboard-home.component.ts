@@ -1,121 +1,52 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../../core/services/api.service';
+import { forkJoin, of } from 'rxjs'; // ضفنا of
+import { catchError } from 'rxjs/operators'; // ضفنا catchError
 
 @Component({
   selector: 'app-dashboard-home',
   standalone: true,
   imports: [CommonModule],
-  template: `
-    <div class="dashboard-home">
-      <div class="stats-grid">
-        <div class="stat-card">
-          <h3>Total Accounts</h3>
-          <p class="stat-value">{{ stats.accounts }}</p>
-        </div>
-        <div class="stat-card">
-          <h3>Products</h3>
-          <p class="stat-value">{{ stats.products }}</p>
-        </div>
-        <div class="stat-card">
-          <h3>Sales Invoices</h3>
-          <p class="stat-value">{{ stats.invoices }}</p>
-        </div>
-        <div class="stat-card">
-          <h3>Customers</h3>
-          <p class="stat-value">{{ stats.customers }}</p>
-        </div>
-      </div>
-
-      <div class="welcome-section">
-        <h2>Welcome to Tulips Accounting Suite</h2>
-        <p>Manage your accounts, invoices, inventory, and more from this dashboard.</p>
-      </div>
-    </div>
-  `,
-  styles: [`
-    .dashboard-home {
-      padding: 20px;
-    }
-
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 20px;
-      margin-bottom: 40px;
-    }
-
-    .stat-card {
-      background: white;
-      padding: 30px;
-      border-radius: 12px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-    }
-
-    .stat-card h3 {
-      margin: 0 0 15px 0;
-      color: #666;
-      font-size: 16px;
-      font-weight: 500;
-    }
-
-    .stat-value {
-      margin: 0;
-      font-size: 36px;
-      font-weight: 700;
-      color: #2c3e50;
-    }
-
-    .welcome-section {
-      background: white;
-      padding: 40px;
-      border-radius: 12px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      text-align: center;
-    }
-
-    .welcome-section h2 {
-      margin: 0 0 15px 0;
-      color: #2c3e50;
-    }
-
-    .welcome-section p {
-      margin: 0;
-      color: #666;
-      font-size: 16px;
-    }
-  `]
+  templateUrl: './dashboard-home.component.html',
+  styleUrl: './dashboard-home.component.css'
 })
 export class DashboardHomeComponent implements OnInit {
-  stats = {
-    accounts: 0,
-    products: 0,
-    invoices: 0,
-    customers: 0
-  };
+  private api = inject(ApiService);
 
-  constructor(private apiService: ApiService) {}
+  today: Date = new Date();
+  isLoading = true;
+
+  stats = [
+    { title: 'Total Accounts', value: 0, icon: '📂', color: '#3498db' },
+    { title: 'Active Products', value: 0, icon: '📦', color: '#e67e22' },
+    { title: 'Sales Invoices', value: 0, icon: '🧾', color: '#2ecc71' },
+    { title: 'Total Customers', value: 0, icon: '👥', color: '#9b59b6' }
+  ];
 
   ngOnInit(): void {
-    this.loadStats();
+    this.loadAllData();
   }
 
-  loadStats(): void {
-    this.apiService.getAccounts().subscribe({
-      next: (accounts: any) => this.stats.accounts = Array.isArray(accounts) ? accounts.length : 0
-    });
-
-    this.apiService.getProducts().subscribe({
-      next: (products: any) => this.stats.products = Array.isArray(products) ? products.length : 0
-    });
-
-    this.apiService.getSalesInvoices().subscribe({
-      next: (invoices: any) => this.stats.invoices = Array.isArray(invoices) ? invoices.length : 0
-    });
-
-    this.apiService.getParties('CUSTOMER').subscribe({
-      next: (customers: any) => this.stats.customers = Array.isArray(customers) ? customers.length : 0
+  loadAllData() {
+    // هاد التعديل بخلي الصفحة ما تعلق لو فيه API لسا مش جاهز بالباك أند
+    forkJoin({
+      accounts: this.api.getAccounts().pipe(catchError(() => of([]))),
+      products: this.api.getProducts().pipe(catchError(() => of([]))),
+      invoices: this.api.getSalesInvoices().pipe(catchError(() => of([]))),
+      customers: this.api.getParties('CUSTOMER').pipe(catchError(() => of([])))
+    }).subscribe({
+      next: (res) => {
+        this.stats[0].value = res.accounts?.length || 0;
+        this.stats[1].value = res.products?.length || 0;
+        this.stats[2].value = res.invoices?.length || 0;
+        this.stats[3].value = res.customers?.length || 0;
+        this.isLoading = false;
+      },
+      error: (err) => {
+        console.error('Fatal dashboard error:', err);
+        this.isLoading = false;
+      }
     });
   }
 }
-

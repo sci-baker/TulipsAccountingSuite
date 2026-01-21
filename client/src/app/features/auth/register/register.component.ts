@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { RegisterRequest } from '../../../core/models/api.model';
 
 @Component({
   selector: 'app-register',
@@ -236,15 +237,15 @@ export class RegisterComponent {
       this.loading = true;
       this.errorMessage = '';
       
-      // First create company, then register user
-      // For now, we'll need to adjust this based on your API
-      const registerData = {
+      // تأكد إنك بتجيب الـ companyName من الفورم
+      const registerData: RegisterRequest = {
         fullName: this.registerForm.value.fullName,
         email: this.registerForm.value.email,
         password: this.registerForm.value.password,
-        companyId: 1 // This should be created via company creation endpoint first
+        companyName: this.registerForm.value.companyName, // هاد هو السطر اللي بحل المشكلة!
+        companyId: 1 // رح نخليها مؤقتة زي ما إنت حاطط
       };
-
+  
       this.authService.register(registerData).subscribe({
         next: () => {
           this.router.navigate(['/dashboard']);
@@ -257,4 +258,3 @@ export class RegisterComponent {
     }
   }
 }
-

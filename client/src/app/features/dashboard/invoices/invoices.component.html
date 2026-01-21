@@ -1,0 +1,100 @@
+<div class="invoice-container">
+  <div class="header">
+    <div class="title-meta">
+        <h1>Sales Invoices</h1>
+        <p>Dynamic billing with automated ledger integration</p>
+    </div>
+    <button class="btn-create" (click)="showForm = !showForm">
+        {{ showForm ? '✕ Close Panel' : '+ Generate Invoice' }}
+    </button>
+  </div>
+
+  @if (showForm) {
+    <div class="form-card shadow animate-fade">
+      <form [formGroup]="invoiceForm" (ngSubmit)="submitInvoice()">
+        
+        <div class="form-grid">
+           <div class="field"><label>Customer Name *</label>
+             <select formControlName="customerId"><option value="">Choose...</option>@for(c of customers; track c.id){<option [value]="c.id">{{c.name}}</option>}</select>
+           </div>
+           <div class="field"><label>Invoice No.</label><input formControlName="invoiceNo" /></div>
+           <div class="field"><label>Post Date</label><input type="date" formControlName="invoiceDate" /></div>
+        </div>
+
+        <div class="account-link">
+          <div class="link-field">
+              <label>Debit: Account Receivable (AR)</label>
+              <select formControlName="arAccountId">
+                  @for(a of allAccounts; track a.id){@if(a.type==='Asset'){<option [value]="a.id">[{{a.code}}] {{a.name}}</option>}}
+              </select>
+          </div>
+          <div class="link-field">
+              <label>Credit: Sales Revenue Account</label>
+              <select formControlName="salesAccountId">
+                  @for(a of allAccounts; track a.id){@if(a.type==='Revenue'){<option [value]="a.id">[{{a.code}}] {{a.name}}</option>}}
+              </select>
+          </div>
+        </div>
+
+        <table class="line-items">
+          <thead>
+            <tr>
+              <th width="45%">Item Description</th>
+              <th width="100">Qty</th>
+              <th width="140">Unit Price</th>
+              <th width="140" class="right">Total</th>
+              <th width="50"></th>
+            </tr>
+          </thead>
+          <tbody formArrayName="lines">
+            @for (line of lines.controls; track $index) {
+              <tr [formGroupName]="$index">
+                <td><select formControlName="productId" (change)="onProductChange($index)">
+                    <option value="">Select Item</option>
+                    @for(p of products; track p.id){<option [value]="p.id">{{p.name}}</option>}
+                </select></td>
+                <td><input type="number" formControlName="quantity" (input)="calculateLineTotal($index)" /></td>
+                <td><input type="number" formControlName="unitPrice" (input)="calculateLineTotal($index)" /></td>
+                <td class="cell-sum right">{{ line.get('lineTotal')?.value | currency:'USD' }}</td>
+                <td class="txt-center"><button type="button" class="del-row-btn" (click)="lines.removeAt($index)">✕</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <div class="footer-form">
+          <button type="button" class="btn-add-row" (click)="addLine()">+ Add Another Product</button>
+          <div class="grand-total-section">
+             Total to Charge: <strong>{{ getGrandTotal() | currency:'USD' }}</strong>
+          </div>
+        </div>
+
+        <div class="submit-action-bar">
+             <button type="submit" class="post-btn" [disabled]="invoiceForm.invalid || lines.length === 0">
+                 APPROVE & POST INVOICE
+             </button>
+        </div>
+      </form>
+    </div>
+  }
+
+  <div class="list-card shadow">
+    <table class="main-table">
+      <thead><tr><th>INV #</th><th>CUSTOMER ENTITY</th><th>DATE</th><th class="right">NET AMOUNT</th><th>STATE</th><th>ACTION</th></tr></thead>
+      <tbody>
+        @for (inv of invoices; track inv.id) {
+          <tr>
+            <td class="ref">#{{ inv.invoiceNo }}</td>
+            <td class="bold">{{ inv.customer?.name }}</td>
+            <td>{{ inv.invoiceDate | date }}</td>
+            <td class="right green"><strong>{{ inv.totalAmount | currency }}</strong></td>
+            <td><span class="status-posted">{{ inv.status }}</span></td>
+            <td><button class="btn-details" (click)="viewInvoice(inv.id)">View Summary</button></td>
+          </tr>
+        } @empty {
+            <tr><td colspan="6" class="no-data">System has no invoice records at the moment.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

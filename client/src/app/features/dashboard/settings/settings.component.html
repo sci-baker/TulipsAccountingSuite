@@ -1,0 +1,93 @@
+<div class="settings-wrapper animate-in">
+    <div class="page-header">
+      <div class="header-content">
+        <h1>System Configurations</h1>
+        <p>Configure automatic ledger mapping for transactions</p>
+      </div>
+    </div>
+  
+    @if (isLoading) {
+      <div class="skeleton-loader">Loading configuration...</div>
+    } @else {
+      <div class="settings-grid">
+        
+        <!-- القسم الأول: مابينج الفواتير -->
+        <div class="card shadow">
+          <div class="card-header">
+            <span class="icon">🧾</span>
+            <h3>Invoice & Billing Accounts</h3>
+          </div>
+          <form [formGroup]="settingsForm" class="settings-form">
+            <div class="setting-item">
+              <div class="info">
+                <label>Accounts Receivable (AR)</label>
+                <span>The account that holds debts from customers</span>
+              </div>
+              <select formControlName="arAccountId">
+                <option [ngValue]="null">Not Assigned</option>
+                @for (acc of accounts; track acc.id) { <option [value]="acc.id">[{{acc.code}}] {{acc.name}}</option> }
+              </select>
+            </div>
+  
+            <div class="setting-item">
+              <div class="info">
+                <label>Accounts Payable (AP)</label>
+                <span>The account for your liabilities towards vendors</span>
+              </div>
+              <select formControlName="apAccountId">
+                <option [ngValue]="null">Not Assigned</option>
+                @for (acc of accounts; track acc.id) { <option [value]="acc.id">[{{acc.code}}] {{acc.name}}</option> }
+              </select>
+            </div>
+  
+            <div class="setting-item">
+              <div class="info">
+                <label>Sales Revenue</label>
+                <span>Credit account for revenue generation</span>
+              </div>
+              <select formControlName="revenueAccountId">
+                <option [ngValue]="null">Not Assigned</option>
+                @for (acc of accounts; track acc.id) { <option [value]="acc.id">[{{acc.code}}] {{acc.name}}</option> }
+              </select>
+            </div>
+          </form>
+        </div>
+  
+        <!-- القسم الثاني: مابينج المخزون -->
+        <div class="card shadow">
+          <div class="card-header">
+            <span class="icon">📦</span>
+            <h3>Inventory & Stock Control</h3>
+          </div>
+          <form [formGroup]="settingsForm" class="settings-form">
+            <div class="setting-item">
+              <div class="info">
+                <label>Inventory Account</label>
+                <span>Standard account for warehouse balance</span>
+              </div>
+              <select formControlName="inventoryAccountId">
+                <option [ngValue]="null">Not Assigned</option>
+                @for (acc of accounts; track acc.id) { <option [value]="acc.id">[{{acc.code}}] {{acc.name}}</option> }
+              </select>
+            </div>
+  
+            <div class="setting-item">
+              <div class="info">
+                <label>COGS Account</label>
+                <span>Cost of Goods Sold expense account</span>
+              </div>
+              <select formControlName="cogsAccountId">
+                <option [ngValue]="null">Not Assigned</option>
+                @for (acc of accounts; track acc.id) { <option [value]="acc.id">[{{acc.code}}] {{acc.name}}</option> }
+              </select>
+            </div>
+          </form>
+        </div>
+  
+      </div>
+  
+      <div class="save-bar">
+        <button class="btn-primary" (click)="saveSettings()">Apply Configuration</button>
+      </div>
+    }
+  </div>

@@ -1,0 +1,5 @@
+-- CreateEnum
+CREATE TYPE "UserStatusRole" AS ENUM ('SUPER_ADMIN', 'COMPANY_ADMIN', 'ACCOUNTANT');
+
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN     "role" "UserStatusRole" NOT NULL DEFAULT 'ACCOUNTANT';

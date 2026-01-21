@@ -1,70 +1,137 @@
 import { Request, Response } from 'express';
-import { CompanyService } from '../../services/CompanyService';
+import { prisma } from '../../config/db';
+import bcrypt from 'bcryptjs';
+import { UserStatusRole } from '@prisma/client';
 
 export class CompanyController {
     /**
-     * <summary>Creates a new company.</summary>
+     * Get all companies (Super Admin only)
      */
-    static createCompany = async (req: any, res: Response) => {
-        const { name, address, currencyCode } = req.body;
+    static getAllCompanies = async (req: any, res: Response) => {
         try {
-            // نمرر الـ userId من التوكن (req.user.id)
-            const company = await CompanyService.createCompany(name, address, currencyCode, req.user.id);
-            res.status(201).json(company);
-        } catch (error: any) {
-            res.status(400).json({ message: error.message });
-        }
-    };
+            const companies = await prisma.company.findMany({
+                where: { deletedAt: null },
+                orderBy: { createdAt: 'desc' },
+                select: {
+                    id: true,
+                    name: true,
+                    address: true,
+                    currencyCode: true,
+                    timezone: true,
+                    createdAt: true,
+                    _count: {
+                        select: {
+                            users: true
+                        }
+                    }
+                }
+            });
 
-    /**
-     * <summary>Gets all companies for the current user.</summary>
-     */
-    static getCompanies = async (req: any, res: Response) => {
-        try {
-            const companies = await CompanyService.getCompanies(Number(req.user.id));
             res.status(200).json(companies);
         } catch (error: any) {
-            res.status(400).json({ message: error.message });
+            res.status(500).json({ message: error.message });
         }
     };
 
     /**
-     * <summary>Gets a company by ID.</summary>
+     * Create company with admin user (Super Admin only)
      */
-    static getCompanyById = async (req: Request, res: Response) => {
+    static createCompanyWithAdmin = async (req: any, res: Response) => {
+        const { companyName, address, currencyCode, adminFullName, adminEmail, adminPassword } = req.body;
+
         try {
-            const id = Number(req.params.id); // تحويل ID إلى Number
-            const company = await CompanyService.getCompanyById(id);
-            if (!company) return res.status(404).json({ message: "Company not found" });
+            // Check if email already exists
+            const existingUser = await prisma.user.findUnique({
+                where: { email: adminEmail }
+            });
+
+            if (existingUser) {
+                return res.status(400).json({ message: 'Email already exists' });
+            }
+
+            const hashedPassword = await bcrypt.hash(adminPassword, 10);
+
+            // Create company and admin in transaction
+            const result = await prisma.$transaction(async (tx) => {
+                // 1. Create company
+                const company = await tx.company.create({
+                    data: {
+                        name: companyName,
+                        address: address || null,
+                        currencyCode: currencyCode || 'USD',
+                        timezone: 'UTC',
+                        createdById: req.user.id // Super Admin ID
+                    }
+                });
+
+                // 2. Create admin user
+                const admin = await tx.user.create({
+                    data: {
+                        email: adminEmail,
+                        passwordHash: hashedPassword,
+                        fullName: adminFullName,
+                        role: UserStatusRole.COMPANY_ADMIN,
+                        isSuperAdmin: false,
+                        mustChangePassword: true, // Force password change on first login
+                        companies: {
+                            create: {
+                                companyId: company.id,
+                                role: 'COMPANY_ADMIN'
+                            }
+                        }
+                    }
+                });
+
+                return { company, admin };
+            });
+
+            res.status(201).json({
+                message: 'Company and admin created successfully',
+                company: result.company,
+                admin: {
+                    id: result.admin.id,
+                    email: result.admin.email,
+                    fullName: result.admin.fullName
+                }
+            });
+        } catch (error: any) {
+            res.status(500).json({ message: error.message });
+        }
+    };
+
+    /**
+     * Get single company details
+     */
+    static getCompanyById = async (req: any, res: Response) => {
+        const { id } = req.params;
+
+        try {
+            const company = await prisma.company.findUnique({
+                where: { id: parseInt(id) },
+                include: {
+                    users: {
+                        include: {
+                            user: {
+                                select: {
+                                    id: true,
+                                    email: true,
+                                    fullName: true,
+                                    role: true,
+                                    status: true
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            if (!company) {
+                return res.status(404).json({ message: 'Company not found' });
+            }
+
             res.status(200).json(company);
         } catch (error: any) {
-            res.status(400).json({ message: error.message });
-        }
-    };
-
-    /**
-     * <summary>Updates company data.</summary>
-     */
-    static updateCompany = async (req: Request, res: Response) => {
-        try {
-            const id = Number(req.params.id);
-            const updated = await CompanyService.updateCompany(id, req.body);
-            res.status(200).json(updated);
-        } catch (error: any) {
-            res.status(400).json({ message: error.message });
-        }
-    };
-
-    /**
-     * <summary>Soft deletes a company.</summary>
-     */
-    static deleteCompany = async (req: Request, res: Response) => {
-        try {
-            const id = Number(req.params.id);
-            await CompanyService.deleteCompany(id);
-            res.status(200).json({ message: "Company soft-deleted successfully" });
-        } catch (error: any) {
-            res.status(400).json({ message: error.message });
+            res.status(500).json({ message: error.message });
         }
     };
 }

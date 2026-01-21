@@ -1,78 +1,65 @@
-import { Injectable, signal, Inject, PLATFORM_ID } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common'; // استيراد ضروري لـ SSR
+import { Injectable, signal, inject, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { User, AuthResponse, LoginRequest, RegisterRequest } from '../models/api.model';
 
-export interface LoginRequest {
-  email: string;
-  password: string;
-}
-
-export interface RegisterRequest {
-  email: string;
-  password: string;
-  fullName: string;
-  companyId?: number;
-}
-
-export interface AuthResponse {
-  token: string;
-}
-
-export interface User {
-  id: number;
-  email: string;
-  fullName: string;
-  isSuperAdmin: boolean;
-  status: string;
-  companies?: any[];
-}
-
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class AuthService {
+  private http = inject(HttpClient);
+  private router = inject(Router);
+  private platformId = inject(PLATFORM_ID);
+
   private readonly apiUrl = environment.apiUrl;
   private tokenKey = 'auth_token';
-  
+
   currentUser = signal<User | null>(null);
   private _isAuthenticated = signal<boolean>(false);
 
-  constructor(
-    private http: HttpClient,
-    private router: Router,
-    @Inject(PLATFORM_ID) private platformId: Object // حقن المعرف لمعرفة المنصة (سيرفر أم متصفح)
-  ) {
+  constructor() {
     this.checkAuthStatus();
   }
 
-  isAuthenticated(): boolean {
-    return this._isAuthenticated() && !!this.getToken();
-  }
-
-  login(credentials: LoginRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/auth/login`, credentials).pipe(
-      tap(response => {
-        this.setToken(response.token);
-        this.loadUserProfile();
-      })
-    );
-  }
-
+  // --- ميثود الـ Register (التي كانت مفقودة) ---
   register(data: RegisterRequest): Observable<any> {
     return this.http.post(`${this.apiUrl}/users/register`, data).pipe(
       tap(() => {
+        // بعد التسجيل بنعمل تسجيل دخول تلقائي
         if (data.email && data.password) {
           this.login({ email: data.email, password: data.password }).subscribe();
         }
       })
     );
   }
+  // --- ميثود فحص حالة تسجيل الدخول (اللي بطلبها الـ Guard) ---
+  isAuthenticated(): boolean {
+    // بنحكي إنه اليوزر مسجل دخول لو معه توكن في الـ LocalStorage
+    return !!this.getToken();
+  }
+  login(credentials: LoginRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.apiUrl}/auth/login`, credentials).pipe(
+      tap(response => {
+        this.setToken(response.token);
+        // Set user immediately from login response
+        if (response.user) {
+          this.currentUser.set(response.user);
+          this._isAuthenticated.set(true);
+          if (isPlatformBrowser(this.platformId)) {
+            localStorage.setItem('user', JSON.stringify(response.user));
+          }
+          console.log('Login successful, role:', response.user.role);
+        }
+      })
+    );
+  }
+
+  changePassword(data: any): Observable<any> {
+    return this.http.post(`${this.apiUrl}/auth/change-password`, data);
+  }
 
   logout(): void {
-    // التحقق من أننا في المتصفح قبل استخدام localStorage
     if (isPlatformBrowser(this.platformId)) {
       localStorage.removeItem(this.tokenKey);
     }
@@ -81,32 +68,29 @@ export class AuthService {
     this.router.navigate(['/login']);
   }
 
-  getToken(): string | null {
-    // التحقق من أننا في المتصفح قبل استخدام localStorage
-    if (isPlatformBrowser(this.platformId)) {
-      return localStorage.getItem(this.tokenKey);
-    }
-    return null;
-  }
-
-  setToken(token: string): void {
-    // التحقق من أننا في المتصفح قبل استخدام localStorage
-    if (isPlatformBrowser(this.platformId)) {
-      localStorage.setItem(this.tokenKey, token);
-    }
-    this._isAuthenticated.set(true);
-  }
-
   loadUserProfile(): void {
     this.http.get<User>(`${this.apiUrl}/users/me`).subscribe({
       next: (user) => {
+        // إحنا بنجيب الـ role هسا جاهز من السيرفر! 
+        console.log('Login successful, your role is:', user.role);
+
         this.currentUser.set(user);
         this._isAuthenticated.set(true);
+
+        // حفظ النسخة الصافية في التخزين
+        localStorage.setItem('user', JSON.stringify(user));
       },
-      error: () => {
-        this.logout();
-      }
+      error: () => this.logout()
     });
+  }
+  getToken(): string | null {
+    if (isPlatformBrowser(this.platformId)) return localStorage.getItem(this.tokenKey);
+    return null;
+  }
+
+  private setToken(token: string): void {
+    if (isPlatformBrowser(this.platformId)) localStorage.setItem(this.tokenKey, token);
+    this._isAuthenticated.set(true);
   }
 
   private checkAuthStatus(): void {

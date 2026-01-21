@@ -1,0 +1,83 @@
+<div class="inventory-wrapper">
+    <div class="header">
+      <div class="title-meta">
+        <h1>Inventory Management</h1>
+        <p>Total Products: {{ products.length }} items</p>
+      </div>
+      <div class="actions">
+         <button class="btn-sec" (click)="addNewCategory()">📁 New Category</button>
+         <button class="btn-main" (click)="showForm = !showForm">+ Add Product</button>
+      </div>
+    </div>
+  
+    @if (showForm) {
+      <div class="card form-card animate-slide">
+         <h3>{{ isEditMode ? 'Update Product Details' : 'Register New Item' }}</h3>
+         <form [formGroup]="productForm" (ngSubmit)="submitProduct()">
+            <div class="form-grid">
+               <div class="field"><label>Item Name *</label><input formControlName="name" /></div>
+               <div class="field"><label>SKU / Barcode</label><input formControlName="sku" /></div>
+               <div class="field">
+                  <label>Category *</label>
+                  <select formControlName="categoryId">
+                     @for(cat of categories; track cat.id) { <option [value]="cat.id">{{cat.name}}</option> }
+                  </select>
+               </div>
+               <div class="field"><label>Sales Price</label><input type="number" formControlName="salePrice" /></div>
+               <div class="field"><label>Cost Price</label><input type="number" formControlName="purchasePrice" /></div>
+               <div class="field"><label>Reorder Level</label><input type="number" formControlName="reorderLevel" /></div>
+               @if(!isEditMode) {
+                 <div class="field"><label>Initial Qty</label><input type="number" formControlName="initialQuantity" /></div>
+               }
+            </div>
+            <div class="btn-bar">
+                <button type="button" class="btn-cancel" (click)="resetForm()">Discard Changes</button>
+                <button type="submit" class="btn-save" [disabled]="productForm.invalid">
+                   {{ isEditMode ? 'Update Inventory Item' : 'Create Product' }}
+                </button>
+             </div>
+         </form>
+      </div>
+    }
+  
+    <!-- قائمة المنتجات -->
+    <div class="card shadow">
+      <table class="item-table">
+         <thead>
+            <tr>
+               <th>Product / SKU</th>
+               <th>Category</th>
+               <th class="r">Stock Qty</th>
+               <th class="r">Sale Price</th>
+               <th>Alert Status</th>
+               <th>Actions</th>
+            </tr>
+         </thead>
+         <tbody>
+            @for (p of products; track p.id) {
+              <tr>
+                 <td>
+                    <strong>{{p.name}}</strong>
+                    <small>{{p.sku || 'No SKU'}}</small>
+                 </td>
+                 <td><span class="tag">{{p.category?.name}}</span></td>
+                 <td class="r" [class.danger]="p.quantityOnHand <= p.reorderLevel">
+                    {{p.quantityOnHand}}
+                 </td>
+                 <td class="r bold">{{p.salePrice | currency}}</td>
+                 <td>
+                    <span class="status-dot" [class.warning]="p.quantityOnHand <= p.reorderLevel"></span>
+                    {{ p.quantityOnHand > p.reorderLevel ? 'In Stock' : 'Low Stock' }}
+                 </td>
+                 <td>
+                    <button class="a-btn" (click)="editProduct(p)">✎</button>
+                    <button class="a-btn red" (click)="deleteProduct(p.id)">🗑</button>
+                 </td>
+              </tr>
+            } @empty {
+               <tr><td colspan="6" class="empty">Inventory is empty. Add your first item.</td></tr>
+            }
+         </tbody>
+      </table>
+    </div>
+  </div>

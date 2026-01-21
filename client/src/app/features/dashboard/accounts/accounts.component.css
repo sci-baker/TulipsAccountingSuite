@@ -1,0 +1,53 @@
+.accounts-wrapper { padding: 30px; animation: slideUp 0.4s ease; background: #f8fafc; min-height: 90vh; }
+
+.stats-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2.5rem; }
+.title-section h1 { font-size: 24px; color: #1e293b; font-weight: 800; margin: 0; letter-spacing: -0.5px; }
+.title-section p { color: #64748b; margin-top: 5px; font-size: 13px; font-weight: 500; }
+
+.btn-primary { background: #0f172a; color: #fff; padding: 12px 22px; border-radius: 8px; border: none; font-weight: 700; cursor: pointer; transition: 0.2s; }
+
+/* Form Enhancement */
+.slide-down-form { margin-bottom: 2.5rem; }
+.card { background: #fff; border-radius: 12px; border: 1px solid #edf2f7; overflow: hidden; }
+.card-header { padding: 15px 25px; border-bottom: 1px solid #f1f5f9; background: #fafafa; }
+.card-header h3 { margin: 0; font-size: 15px; color: #334155; font-weight: 700; text-transform: uppercase; }
+
+.modern-form { padding: 25px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 25px; } /* تحويل لصفين للمساحة */
+.form-group label { display: block; font-weight: 700; color: #475569; margin-bottom: 8px; font-size: 12px; text-transform: uppercase; }
+.form-group input, .form-group select {
+  width: 100%; padding: 12px; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 14px; background: #fcfcfc;
+}
+.form-group input:focus { border-color: #3b82f6; outline: none; background: #fff; }
+
+.form-actions { margin-top: 30px; display: flex; justify-content: flex-end; align-items: center; border-top: 1px solid #f1f5f9; padding-top: 20px; }
+.btn-success { background: #22c55e; color: #fff; border: none; padding: 12px 35px; border-radius: 8px; font-weight: 800; cursor: pointer; }
+.btn-text { color: #94a3b8; background: none; border: none; font-weight: 700; margin-right: 15px; cursor: pointer; }
+
+/* Hierarchical Table Styles */
+.styled-table { width: 100%; border-collapse: collapse; }
+.styled-table th { padding: 15px; text-align: left; background: #f8fafc; font-size: 11px; color: #94a3b8; letter-spacing: 0.8px; border-bottom: 2px solid #f1f5f9; }
+.styled-table td { padding: 18px 15px; border-bottom: 1px solid #f8fafc; vertical-align: middle; color: #334155; font-size: 14px; }
+
+.tree-identifier { border-left: 2px solid #cbd5e1; padding-left: 12px; font-weight: 700; color: #64748b; font-family: 'JetBrains Mono', monospace; }
+.root-node { background: #fafafa; font-weight: 900; }
+.root-node .tree-identifier { border-left: 3px solid #3b82f6; }
+
+.type-tag { padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 900; color: #fff; }
+[data-type='Asset'] { background: #3b82f6; }
+[data-type='Liability'] { background: #f97316; }
+[data-type='Revenue'] { background: #10b981; }
+[data-type='Expense'] { background: #ef4444; }
+[data-type='Equity'] { background: #8b5cf6; }
+
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: #94a3b8; margin-right: 6px; }
+.dot.active { background: #22c55e; box-shadow: 0 0 5px rgba(34, 197, 94, 0.4); }
+
+.icon-control { background: none; border: none; font-size: 18px; margin-right: 8px; cursor: pointer; opacity: 0.5; transition: 0.2s; }
+.icon-control:hover { opacity: 1; transform: scale(1.15); }
+.edit:hover { color: #3b82f6; }
+.delete:hover { color: #ef4444; }
+
+.empty-placeholder { padding: 60px !important; text-align: center; color: #94a3b8; }
+
+@keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }

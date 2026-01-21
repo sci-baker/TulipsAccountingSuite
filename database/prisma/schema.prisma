@@ -1,7 +1,7 @@
 generator client {
   provider        = "prisma-client-js"
   //previewFeatures = ["driverAdapters"] // هذا السطر ضروري جداً لتشغيل كود الـ adapter اللي عندك
- // output          = "../../server/node_modules/.prisma/client"
+  output   = "../../server/node_modules/.prisma/client"
 }
 
 datasource db {
@@ -39,7 +39,11 @@ enum MovementType {
   OUT
   ADJUST
 }
-
+enum UserStatusRole {
+  SUPER_ADMIN
+  COMPANY_ADMIN
+  ACCOUNTANT
+}
 // --- 1. Identity & Access Management ---
 
 model User {
@@ -47,9 +51,12 @@ model User {
   email        String        @unique
   passwordHash String
   fullName     String
+  // --- التعديل هنا ---
+  role         UserStatusRole @default(ACCOUNTANT) // إضافة الحقل مع قيمة افتراضية
   isSuperAdmin Boolean       @default(false)
   status       UserStatus    @default(ACTIVE)
   createdAt    DateTime      @default(now())
+   mustChangePassword Boolean  @default(true)
   companies    CompanyUser[]
 }
 

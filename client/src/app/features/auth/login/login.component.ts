@@ -207,10 +207,16 @@ export class LoginComponent {
     if (this.loginForm.valid) {
       this.loading = true;
       this.errorMessage = '';
-      
+
       this.authService.login(this.loginForm.value).subscribe({
-        next: () => {
-          this.router.navigate(['/dashboard']);
+        next: (res) => {
+          if (res.user.mustChangePassword) {
+            this.router.navigate(['/force-change-password']);
+          } else if (res.user.role === 'SUPER_ADMIN') {
+            this.router.navigate(['/super-admin/dashboard']);
+          } else {
+            this.router.navigate(['/dashboard']);
+          }
         },
         error: (err) => {
           this.loading = false;

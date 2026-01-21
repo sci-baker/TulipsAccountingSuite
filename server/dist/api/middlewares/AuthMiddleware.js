@@ -15,11 +15,11 @@ const AuthMiddleware = (req, res, next) => {
         return res.status(401).json({ message: 'Authorization token is missing' });
     }
     try {
-        // 2. التحقق من صحة الـ Token باستخدام نفس المفتاح المستخدم في التوليد
+        // 1. التعديل هنا: إضافة الـ role لنوع البيانات المستخرجة من التوكين
         const decoded = jsonwebtoken_1.default.verify(token, JWT_SECRET);
-        // 3. إضافة بيانات المستخدم إلى الـ Request لكي تستخدمها الـ Controllers
+        // 2. ربط الأوبجكت بطلب الـ Request
         req.user = decoded;
-        next(); // السماح بمرور الطلب للمرحلة التالية
+        next();
     }
     catch (error) {
         return res.status(403).json({ message: 'Invalid token or expired' });

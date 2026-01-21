@@ -1,0 +1,103 @@
+<div class="parties-container">
+  
+    <div class="page-top-bar">
+      <div class="title-meta">
+        <h1>Partners & Contacts</h1>
+        <p>Management of customers and suppliers database</p>
+      </div>
+      <!-- تم تغيير مكان الزر ليكون أكثر تناسقاً -->
+      <button class="btn-create-party" (click)="showForm = !showForm">
+        {{ showForm ? '✕ Close Panel' : '+ New Profile' }}
+      </button>
+    </div>
+  
+    <!-- نظام الفلترة - Tabs Style -->
+    <div class="filter-navigation">
+      <button [class.active]="activeFilter === 'BOTH'" (click)="loadParties('BOTH')">All Partners</button>
+      <button [class.active]="activeFilter === 'CUSTOMER'" (click)="loadParties('CUSTOMER')">Customers Only</button>
+      <button [class.active]="activeFilter === 'SUPPLIER'" (click)="loadParties('SUPPLIER')">Suppliers Only</button>
+    </div>
+  
+    @if (showForm) {
+      <div class="form-wrapper shadow animate-slide">
+        <div class="card-header-inner">{{ isEditMode ? 'Edit Profile' : 'New Profile Registration' }}</div>
+        
+        <form [formGroup]="partyForm" (ngSubmit)="submit()" class="compact-form">
+          <div class="input-grid">
+            <div class="form-control">
+              <label>Business Name / Full Name *</label>
+              <input formControlName="name" placeholder="Ex: Tulips Global" />
+            </div>
+            <div class="form-control">
+              <label>Partner Classification</label>
+              <select formControlName="type">
+                <option value="CUSTOMER">Customer</option>
+                <option value="SUPPLIER">Supplier</option>
+                <option value="BOTH">Both</option>
+              </select>
+            </div>
+            <div class="form-control">
+              <label>Email Contact</label>
+              <input formControlName="email" placeholder="example@mail.com" />
+            </div>
+            <div class="form-control">
+              <label>Contact Phone</label>
+              <input formControlName="phone" placeholder="+123..." />
+            </div>
+            <div class="form-control full-col">
+              <label>Office Address / Physical Location</label>
+              <input formControlName="address" placeholder="Building, Street, City" />
+            </div>
+          </div>
+  
+          <div class="footer-actions">
+             <button type="button" class="btn-cancel-lite" (click)="closeForm()">Discard</button>
+             <button type="submit" class="btn-save-prime" [disabled]="partyForm.invalid">
+               {{ isEditMode ? 'Update Partner' : 'Save Partner' }}
+             </button>
+          </div>
+        </form>
+      </div>
+    }
+  
+    <!-- قائمة العرض -->
+    <div class="card table-container-card shadow">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Partner Name & Address</th>
+            <th width="150">Relationship</th>
+            <th>Contact Details</th>
+            <th width="100">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of parties; track p.id) {
+            <tr class="party-row">
+              <td>
+                <div class="main-info">
+                  <span class="name">{{ p.name }}</span>
+                  <span class="addr">{{ p.address || 'No address registered' }}</span>
+                </div>
+              </td>
+              <td><span class="type-pill" [attr.data-type]="p.type">{{ p.type }}</span></td>
+              <td>
+                <div class="contact-meta">
+                  <span>📧 {{ p.email || 'N/A' }}</span>
+                  <span>📞 {{ p.phone || 'N/A' }}</span>
+                </div>
+              </td>
+              <td>
+                <div class="btns-cell">
+                  <button (click)="edit(p)">✎</button>
+                  <button class="danger" (click)="remove(p.id)">🗑</button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="no-records-view">No partner data available in this category.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>

@@ -14,13 +14,17 @@ export const AuthMiddleware = (req: any, res: Response, next: NextFunction) => {
     }
 
     try {
-        // 2. التحقق من صحة الـ Token باستخدام نفس المفتاح المستخدم في التوليد
-        const decoded = jwt.verify(token, JWT_SECRET) as { id: number; companyId: number | null };
+        // 1. التعديل هنا: إضافة الـ role لنوع البيانات المستخرجة من التوكين
+        const decoded = jwt.verify(token, JWT_SECRET) as { 
+            id: number; 
+            companyId: number | null; 
+            role: string 
+        };
         
-        // 3. إضافة بيانات المستخدم إلى الـ Request لكي تستخدمها الـ Controllers
+        // 2. ربط الأوبجكت بطلب الـ Request
         req.user = decoded; 
         
-        next(); // السماح بمرور الطلب للمرحلة التالية
+        next();
     } catch (error) {
         return res.status(403).json({ message: 'Invalid token or expired' });
     }
